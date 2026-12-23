@@ -52,25 +52,6 @@
 
 namespace Stockfish {
 
-inline int lmr_history(int history, int depth) {
-    // The weighted sum of four i16 histories has magnitude below 2^18.
-    // Rounding the reciprocal up adds less than 2^-14 to the quotient
-    // magnitude, less than one remainder unit for any divisor below 2^14.
-    constexpr i64         Scale       = i64(1) << 32;
-    static constexpr auto Multipliers = [] {
-        std::array<int, 17> table{};
-        for (int d = 0; d <= 16; ++d)
-        {
-            const int divisor = 2989 + 6 * (d - 9) * (d - 8);
-            assert(divisor > 1 && divisor < (1 << 14));
-            table[d] = int((Scale + divisor - 1) / divisor);
-        }
-        return table;
-    }();
-    assert(depth > 0 && std::abs(history) < (1 << 18));
-    return int(i64(history) * Multipliers[std::min(depth, 16)] / Scale);
-}
-
 namespace TB = Tablebases;
 
 void syzygy_extend_pv(const OptionsMap&            options,
@@ -1334,7 +1315,7 @@ moves_loop:  // When in check, search starts here
                 history += 69 * mainHistory[us][move.raw()] / 32;
 
                 // (*Scaler): Generally, lower divisors scale well
-                lmrDepth += lmr_history(history, depth);
+                lmrDepth += history / 3050;
 
                 Value futilityValue =
                   ss->staticEval + 112 * lmrDepth + 86 * (ss->staticEval > alpha) + 152;
